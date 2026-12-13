@@ -69,6 +69,36 @@
 		base_time_hours: number[];
 		forecast_level: string;
 	}
+	interface StaticVerificationRow {
+		"Disturbance ID": string;
+		"Base time"?: string;
+		Time?: string;
+		Location: string;
+		State: string;
+		"Distance to watch"?: number | null;
+		"Distance to warning"?: number | null;
+		Watch?: boolean;
+		Warning?: boolean;
+		"Analysis Uncertainty"?: number | null;
+		"Distance to gale"?: number | null;
+		"Distance to storm"?: number | null;
+		"Distance to hurricane"?: number | null;
+	}
+	interface StaticVerificationDisturbance {
+		disturbance_id: string;
+		name: string | null;
+		season: string;
+		seasons: string[];
+		has_best_track: boolean;
+		table_a: StaticVerificationRow[];
+		table_b: StaticVerificationRow[];
+	}
+	interface StaticVerificationBundle {
+		schema_version: number;
+		seasons: string[];
+		states: string[];
+		disturbances: StaticVerificationDisturbance[];
+	}
 	const DOWNLOAD_TYPES = [
 		"table_a",
 		"table_b",
@@ -107,6 +137,7 @@
 		tableInstances?.querySelector<HTMLElement>(".table-instance");
 	const savedContext: SavedContext =
 		JSON.parse(localStorage.getItem("cycloneVerification") || "null") || {};
+	let staticDemoData: StaticVerificationBundle | null = null;
 	let disturbances: Disturbance[] = [];
 	let states: string[] = [];
 	let latestFiles: string[] = [];
@@ -525,6 +556,54 @@
 	}
 
 	async function loadFilterOptions(): Promise<void> {
+		const staticConfigResponse = await fetch("static-demo.json");
+		if (staticConfigResponse.ok) {
+			const config = (await staticConfigResponse.json()) as {
+				enabled?: boolean;
+				verificationData?: string;
+			};
+			if (config.enabled) {
+				if (!config.verificationData)
+					throw new Error(
+						"static-demo.json is missing verificationData.",
+					);
+				const response = await fetch(config.verificationData);
+				if (!response.ok)
+					throw new Error(
+						`Could not load static verification data (HTTP ${response.status}).`,
+					);
+				const payload =
+					(await response.json()) as StaticVerificationBundle;
+				if (
+					payload.schema_version !== 1 ||
+					!Array.isArray(payload.disturbances)
+				)
+					throw new Error(
+						"Static verification data has an unsupported format.",
+					);
+				staticDemoData = payload;
+				disturbances = payload.disturbances.map((row) => ({
+					disturbance_id: row.disturbance_id,
+					name: row.name,
+					region: null,
+					season: row.season,
+					has_best_track: row.has_best_track,
+					observation_count: 0,
+				}));
+				states = payload.states;
+				document
+					.querySelectorAll<HTMLElement>(".table-instance")
+					.forEach(populateInstanceFilters);
+				byId<HTMLButtonElement>("uploadGmlBtn").hidden = true;
+				byId<HTMLInputElement>("gmlUploadInput").hidden = true;
+				byId<HTMLButtonElement>("refreshBestTrackBtn").hidden = true;
+				byId<HTMLDivElement>("uploadProgress").hidden = true;
+				status(
+					`Static demo data loaded for ${payload.seasons.join(", ")}.`,
+				);
+				return;
+			}
+		}
 		const [disturbanceRows, townRows] = await Promise.all([
 			loadDisturbances(),
 			requestJson<Town[]>("/towns"),
@@ -1313,6 +1392,352 @@
 		target.appendChild(downloadBox);
 	}
 
+	function staticSeason(baseTime: string): string {
+		const date = new Date(baseTime);
+		const startYear =
+			date.getUTCMonth() >= 6
+				? date.getUTCFullYear()
+				: date.getUTCFullYear() - 1;
+		return `${startYear}-${String(startYear + 1).slice(-2)}`;
+	}
+
+	function staticCsv(
+		columns: string[],
+		rows: Array<Record<string, string | number | boolean | null>>,
+	): string {
+		const quote = (value: string | number | boolean | null) => {
+			const text = value === null ? "" : String(value);
+			return /[",\r\n]/.test(text)
+				? `"${text.replace(/"/g, '""')}"`
+				: text;
+		};
+		return [
+			columns,
+			...rows.map((row) => columns.map((key) => row[key] ?? null)),
+		]
+			.map((row) => row.map(quote).join(","))
+			.join("\r\n");
+	}
+
+	function showStaticResults(
+		instance: HTMLElement,
+		tableA: StaticVerificationRow[],
+		tableB: StaticVerificationRow[],
+		tableC: Array<Record<string, string | number | boolean | null>>,
+		tableD: Array<Record<string, string | number | boolean | null>>,
+		stats: Stats,
+	): void {
+		const number = instance.dataset.instance || "1";
+		const tables = [
+			{
+				key: "table_a",
+				panel: `#panel-area-${number}`,
+				label: "Table A",
+				columns: [
+					"Disturbance ID",
+					"Base time",
+					"Location",
+					"Distance to watch",
+					"Distance to warning",
+					"Watch",
+					"Warning",
+				],
+				rows: tableA,
+			},
+			{
+				key: "table_b",
+				panel: `#panel-track-${number}`,
+				label: "Table B",
+				columns: [
+					"Disturbance ID",
+					"Location",
+					"Time",
+					"Analysis Uncertainty",
+					"Distance to gale",
+					"Distance to storm",
+					"Distance to hurricane",
+				],
+				rows: tableB,
+			},
+			{
+				key: "table_c",
+				panel: `#panel-wind-${number}`,
+				label: "Table C",
+				columns: [
+					"Disturbance ID",
+					"Base time",
+					"Location",
+					"Observed",
+				],
+				rows: tableC,
+			},
+			{
+				key: "table_d",
+				panel: `#panel-warning-${number}`,
+				label: "Table D",
+				columns: [
+					"Disturbance ID",
+					"Base time",
+					"Location",
+					"Season",
+					"Forecast",
+					"Observed",
+				],
+				rows: tableD,
+			},
+		];
+		const files: Array<{ filename: string; content: string }> = [];
+		for (const table of tables) {
+			const panel = resetPanel(
+				instance,
+				table.panel,
+				`${table.label} will appear here after generation.`,
+			);
+			const records = table.rows as Array<
+				Record<string, string | number | boolean | null>
+			>;
+			const content = staticCsv(table.columns, records);
+			if (panel) {
+				panel.querySelector(".layer-note")?.remove();
+				renderCsv(panel, [content]);
+			}
+			files.push({
+				filename: `static_${table.key}_${Date.now()}.csv`,
+				content,
+			});
+		}
+
+		const matrixPanel = resetPanel(
+			instance,
+			`#panel-summary-${number}`,
+			"Browser-computed contingency matrix and skill scores.",
+		);
+		if (matrixPanel) renderSummary(matrixPanel, stats);
+		const summaryRows = [
+			{
+				hit: stats.hit,
+				false_alarm: stats.false_alarm,
+				miss: stats.miss,
+				correct_negative: stats.correct_negative,
+				total: stats.total,
+			},
+		];
+		files.push({
+			filename: `static_contingency_summary_${Date.now()}.csv`,
+			content: staticCsv(
+				["hit", "false_alarm", "miss", "correct_negative", "total"],
+				summaryRows,
+			),
+		});
+		filesByInstance.set(number, []);
+		combinedFilesByInstance.set(number, files);
+
+		const downloadBox = document.createElement("div");
+		downloadBox.className = "results-downloads";
+		const title = document.createElement("h3");
+		title.textContent = "Download browser-generated CSV files";
+		downloadBox.appendChild(title);
+		const list = document.createElement("ul");
+		files.forEach((file) => {
+			const item = document.createElement("li");
+			const button = document.createElement("button");
+			button.type = "button";
+			button.textContent = `Download ${file.filename}`;
+			button.addEventListener("click", () =>
+				downloadCsvContent(file.filename, file.content),
+			);
+			item.appendChild(button);
+			list.appendChild(item);
+		});
+		downloadBox.appendChild(list);
+		(matrixPanel || instance).appendChild(downloadBox);
+	}
+
+	function generateStaticForInstance(
+		instance: HTMLElement,
+		selectedIds: string[],
+		selectedStates: string[],
+		selectedSeasons: string[],
+		baseTimeHours: number[],
+		xHours: number,
+		yHours: number,
+		forecastLevel: string,
+	): void {
+		if (!staticDemoData) {
+			instanceStatus(instance, "Static demo data is not loaded.", true);
+			return;
+		}
+		const selectedSeasonSet = new Set(selectedSeasons);
+		const ids = selectedIds.length
+			? selectedIds
+			: staticDemoData.disturbances
+					.filter((row) =>
+						row.seasons.some((season) =>
+							selectedSeasonSet.has(season),
+						),
+					)
+					.map((row) => row.disturbance_id);
+		const selectedIdSet = new Set(ids);
+		const selectedStateSet = new Set(selectedStates);
+		const selectedBaseHours = new Set(baseTimeHours);
+		const chosen = staticDemoData.disturbances.filter(
+			(row) =>
+				selectedIdSet.has(row.disturbance_id) &&
+				(!selectedSeasonSet.size ||
+					row.seasons.some((season) =>
+						selectedSeasonSet.has(season),
+					)),
+		);
+		if (!chosen.length) {
+			instanceStatus(
+				instance,
+				"No cyclones match the selected season(s).",
+				true,
+			);
+			return;
+		}
+
+		const tableA: StaticVerificationRow[] = chosen.flatMap((cyclone) =>
+			cyclone.table_a.filter((row) => {
+				const baseTime = row["Base time"];
+				if (!baseTime) return false;
+				return (
+					selectedBaseHours.has(new Date(baseTime).getUTCHours()) &&
+					(!selectedSeasonSet.size ||
+						selectedSeasonSet.has(staticSeason(baseTime))) &&
+					(!selectedStateSet.size || selectedStateSet.has(row.State))
+				);
+			}),
+		);
+		const relevantKeys = new Set(
+			tableA.map(
+				(row) =>
+					`${row["Disturbance ID"]}\u0000${row.State}\u0000${row.Location}`,
+			),
+		);
+		const tableB = chosen.flatMap((cyclone) =>
+			cyclone.table_b
+				.filter(
+					(row) =>
+						selectedStateSet.size === 0 ||
+						selectedStateSet.has(row.State),
+				)
+				.filter((row) =>
+					relevantKeys.has(
+						`${row["Disturbance ID"]}\u0000${row.State}\u0000${row.Location}`,
+					),
+				),
+		);
+		const tableBByCyclone = new Map<string, StaticVerificationRow[]>();
+		tableB.forEach((row) => {
+			const key = `${row["Disturbance ID"]}\u0000${row.Location}\u0000${row.State}`;
+			const entries = tableBByCyclone.get(key) || [];
+			entries.push(row);
+			tableBByCyclone.set(key, entries);
+		});
+
+		const relevantLocationsByCyclone = new Map<
+			string,
+			Map<string, { location: string; state: string }>
+		>();
+		const baseTimesByCyclone = new Map<string, Set<string>>();
+		tableA.forEach((row) => {
+			const baseTime = row["Base time"];
+			if (!baseTime) return;
+			const disturbanceId = row["Disturbance ID"];
+			const locations =
+				relevantLocationsByCyclone.get(disturbanceId) || new Map();
+			locations.set(`${row.State}\u0000${row.Location}`, {
+				location: row.Location,
+				state: row.State,
+			});
+			relevantLocationsByCyclone.set(disturbanceId, locations);
+			const baseTimes =
+				baseTimesByCyclone.get(disturbanceId) || new Set();
+			baseTimes.add(baseTime);
+			baseTimesByCyclone.set(disturbanceId, baseTimes);
+		});
+		const tableC: Array<Record<string, string | number | boolean | null>> =
+			[];
+		for (const [disturbanceId, baseTimes] of baseTimesByCyclone) {
+			const locations = relevantLocationsByCyclone.get(disturbanceId);
+			if (!locations) continue;
+			for (const baseTime of baseTimes) {
+				const start = Date.parse(baseTime) + xHours * 60 * 60 * 1000;
+				const end = Date.parse(baseTime) + yHours * 60 * 60 * 1000;
+				for (const { location, state } of locations.values()) {
+					const observations =
+						tableBByCyclone.get(
+							`${disturbanceId}\u0000${location}\u0000${state}`,
+						) || [];
+					const observed = observations.some((row) => {
+						if (!row.Time || row["Distance to gale"] == null)
+							return false;
+						const time = Date.parse(row.Time);
+						return (
+							time >= start &&
+							time <= end &&
+							row["Distance to gale"] <= 0
+						);
+					});
+					tableC.push({
+						"Disturbance ID": disturbanceId,
+						"Base time": baseTime,
+						Location: location,
+						Observed: observed,
+					});
+				}
+			}
+		}
+
+		const observedByPair = new Map(
+			tableC.map((row) => [
+				`${row["Disturbance ID"]}\u0000${row["Base time"]}\u0000${row.Location}`,
+				Boolean(row.Observed),
+			]),
+		);
+		const tableD: Array<Record<string, string | number | boolean | null>> =
+			tableA.map((row) => {
+				const baseTime = row["Base time"] || "";
+				const observed =
+					observedByPair.get(
+						`${row["Disturbance ID"]}\u0000${baseTime}\u0000${row.Location}`,
+					) || false;
+				const forecast =
+					forecastLevel === "watch"
+						? Boolean(row.Watch)
+						: forecastLevel === "watch_warning"
+							? Boolean(row.Watch || row.Warning)
+							: Boolean(row.Warning);
+				return {
+					"Disturbance ID": row["Disturbance ID"],
+					"Base time": baseTime,
+					Location: row.Location,
+					Season: staticSeason(baseTime),
+					Forecast: forecast,
+					Observed: observed,
+				};
+			});
+		const stats: Stats = {
+			hit: 0,
+			false_alarm: 0,
+			miss: 0,
+			correct_negative: 0,
+			total: tableD.length,
+		};
+		tableD.forEach((row) => {
+			if (row.Forecast && row.Observed) stats.hit += 1;
+			else if (row.Forecast) stats.false_alarm += 1;
+			else if (row.Observed) stats.miss += 1;
+			else stats.correct_negative += 1;
+		});
+		showStaticResults(instance, tableA, tableB, tableC, tableD, stats);
+		instanceStatus(
+			instance,
+			`Computed in this browser: ${tableA.length} forecast rows, ${tableB.length} observation rows, ${stats.total} scored cases.`,
+		);
+	}
+
 	async function generateForInstance(instance: HTMLElement): Promise<void> {
 		const cycloneSelect =
 			instance.querySelector<HTMLSelectElement>(".cyclone-select");
@@ -1361,6 +1786,24 @@
 				instance,
 				"End offset must be a whole number greater than the start offset.",
 				true,
+			);
+			return;
+		}
+		if (staticDemoData) {
+			const forecastLevel =
+				instance.querySelector<HTMLSelectElement>(".warning-level")
+					?.value || "warning";
+			filesByInstance.delete(instance.dataset.instance || "1");
+			combinedFilesByInstance.delete(instance.dataset.instance || "1");
+			generateStaticForInstance(
+				instance,
+				selectedIds,
+				selectedStates,
+				selectedSeasons,
+				baseTimeHours,
+				xHours,
+				yHours,
+				forecastLevel,
 			);
 			return;
 		}

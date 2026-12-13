@@ -1,0 +1,146 @@
+{
+  "regions": {
+    "NT": [
+      {
+        "distId": "AU202526_02U",
+        "distName": "Fina",
+        "bulletinCount": 104,
+        "firstIssue": "2025-11-18T01:17:11Z",
+        "lastIssue": "2025-11-23T19:02:43Z",
+        "hasBestTrack": true
+      },
+      {
+        "distId": "AU202526_34U",
+        "distName": "Narelle",
+        "bulletinCount": 22,
+        "firstIssue": "2026-03-20T19:03:50Z",
+        "lastIssue": "2026-03-22T00:57:29Z",
+        "hasBestTrack": true
+      }
+    ],
+    "QLD": [
+      {
+        "distId": "AU202425_22U",
+        "distName": "Alfred",
+        "bulletinCount": 157,
+        "firstIssue": "2025-02-22T01:20:18Z",
+        "lastIssue": "2025-03-08T11:51:48Z",
+        "hasBestTrack": true
+      },
+      {
+        "distId": "AU202526_12U",
+        "distName": "Koji",
+        "bulletinCount": 20,
+        "firstIssue": "2026-01-08T06:48:27Z",
+        "lastIssue": "2026-01-10T21:39:37Z",
+        "hasBestTrack": true
+      },
+      {
+        "distId": "AU202526_29U",
+        "distName": "Tropical Low",
+        "bulletinCount": 9,
+        "firstIssue": "2026-03-04T00:53:43Z",
+        "lastIssue": "2026-03-06T00:45:40Z",
+        "hasBestTrack": true
+      },
+      {
+        "distId": "AU202526_34U",
+        "distName": "Narelle",
+        "bulletinCount": 26,
+        "firstIssue": "2026-03-17T00:43:47Z",
+        "lastIssue": "2026-03-20T15:49:05Z",
+        "hasBestTrack": true
+      }
+    ],
+    "WA": [
+      {
+        "distId": "AU202425_11U",
+        "distName": "Sean",
+        "bulletinCount": 33,
+        "firstIssue": "2025-01-17T07:14:19Z",
+        "lastIssue": "2025-01-22T00:54:06Z",
+        "hasBestTrack": true
+      },
+      {
+        "distId": "AU202425_18U",
+        "distName": "Zelia",
+        "bulletinCount": 56,
+        "firstIssue": "2025-02-08T01:07:06Z",
+        "lastIssue": "2025-02-14T19:02:03Z",
+        "hasBestTrack": true
+      },
+      {
+        "distId": "AU202425_28U",
+        "distName": "Dianne",
+        "bulletinCount": 16,
+        "firstIssue": "2025-03-27T00:51:35Z",
+        "lastIssue": "2025-03-29T00:49:31Z",
+        "hasBestTrack": true
+      },
+      {
+        "distId": "AU202425_29U",
+        "distName": "Errol",
+        "bulletinCount": 47,
+        "firstIssue": "2025-04-10T18:44:00Z",
+        "lastIssue": "2025-04-18T06:33:56Z",
+        "hasBestTrack": true
+      },
+      {
+        "distId": "AU202526_02U",
+        "distName": "Fina",
+        "bulletinCount": 12,
+        "firstIssue": "2025-11-23T21:59:32Z",
+        "lastIssue": "2025-11-25T03:57:35Z",
+        "hasBestTrack": true
+      },
+      {
+        "distId": "AU202526_03U",
+        "distName": "Grant",
+        "bulletinCount": 51,
+        "firstIssue": "2025-12-16T16:54:01Z",
+        "lastIssue": "2025-12-27T00:47:44Z",
+        "hasBestTrack": true
+      },
+      {
+        "distId": "AU202526_08U",
+        "distName": "Hayley",
+        "bulletinCount": 19,
+        "firstIssue": "2025-12-28T00:42:03Z",
+        "lastIssue": "2025-12-30T18:49:39Z",
+        "hasBestTrack": true
+      },
+      {
+        "distId": "AU202526_11U",
+        "distName": "Jenna",
+        "bulletinCount": 28,
+        "firstIssue": "2026-01-03T07:46:36Z",
+        "lastIssue": "2026-01-08T06:46:11Z",
+        "hasBestTrack": true
+      },
+      {
+        "distId": "AU202526_16U",
+        "distName": "Luana",
+        "bulletinCount": 22,
+        "firstIssue": "2026-01-22T00:47:47Z",
+        "lastIssue": "2026-01-24T21:54:33Z",
+        "hasBestTrack": true
+      },
+      {
+        "distId": "AU202526_21U",
+        "distName": "Mitchell",
+        "bulletinCount": 59,
+        "firstIssue": "2026-02-05T06:54:25Z",
+        "lastIssue": "2026-02-09T15:36:57Z",
+        "hasBestTrack": true
+      },
+      {
+        "distId": "AU202526_34U",
+        "distName": "Narelle",
+        "bulletinCount": 67,
+        "firstIssue": "2026-03-22T03:46:55Z",
+        "lastIssue": "2026-03-27T18:42:49Z",
+        "hasBestTrack": true
+      }
+    ]
+  }
+}

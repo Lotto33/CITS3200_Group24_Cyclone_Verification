@@ -810,6 +810,13 @@
 	// fixes from build_gml_dataset.py. Both are normalised to the same shape so
 	// drawBestTrack() only has to care about `source`.
 	const API_BASE = "api/v1";
+	const staticDemoMode = fetch("static-demo.json")
+		.then((response) => response.ok)
+		.catch(() => false);
+	void staticDemoMode.then((isStaticDemo) => {
+		if (isStaticDemo)
+			document.querySelector(".upload-field")?.setAttribute("hidden", "");
+	});
 
 	function normaliseTime(tm) {
 		// FastAPI serialises the aware UTC datetimes as "...+00:00" or "...Z"
@@ -991,6 +998,13 @@
 	}
 
 	async function loadBestTrack(distId) {
+		if (await staticDemoMode) {
+			try {
+				return await loadStaticBestTrack(distId);
+			} catch (err) {
+				return null;
+			}
+		}
 		try {
 			const interpolated = await loadInterpolatedTrack(distId);
 			if (interpolated) return interpolated;
