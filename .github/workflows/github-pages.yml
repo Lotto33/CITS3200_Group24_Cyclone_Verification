@@ -43,6 +43,18 @@ jobs:
           cp -R frontend/pages-data/. site/data/
           cp frontend/demo-data/verification.json site/demo-data/
           touch site/.nojekyll
+      - name: Require CARTO API key
+        env:
+          CARTO_API_KEY: ${{ secrets.CARTO_API_KEY_PAGES_USE_ONLY }}
+        run: |
+          if [ -z "$CARTO_API_KEY" ]; then
+            echo "::error::Add CARTO_API_KEY_PAGES_USE_ONLY under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+      - name: Generate CARTO basemap config
+        env:
+          CARTO_API_KEY: ${{ secrets.CARTO_API_KEY_PAGES_USE_ONLY }}
+        run: python3 backend/app/build_map_config.py --out-dir site/data
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
