@@ -1,7 +1,12 @@
 const status = document.getElementById("initializationStatus");
 let initializationRequested = false;
 const staticDemoReady = fetch("static-demo.json")
-	.then((response) => response.ok)
+	.then((response) => {
+		if (response.ok) {
+			document.getElementById("pagesDemoDisclaimer").hidden = false;
+		}
+		return response.ok;
+	})
 	.catch(() => false);
 
 document.querySelectorAll("[data-destination]").forEach((link) => {

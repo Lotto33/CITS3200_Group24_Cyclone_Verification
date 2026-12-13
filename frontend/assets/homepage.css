@@ -54,6 +54,19 @@ p {
 		16px / 1.6 "Segoe UI",
 		sans-serif;
 }
+.demo-disclaimer {
+	margin: -16px 0 32px;
+	padding: 14px 16px;
+	border-left: 3px solid var(--orange);
+	background: rgba(255, 173, 87, 0.08);
+	color: var(--ink);
+	font:
+		14px / 1.5 "Segoe UI",
+		sans-serif;
+}
+.demo-disclaimer[hidden] {
+	display: none;
+}
 .actions {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));

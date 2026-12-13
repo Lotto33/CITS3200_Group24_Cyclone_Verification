@@ -476,15 +476,25 @@ cd ..
 Commit the generated JSON under `frontend/pages-data/` and
 `frontend/demo-data/verification.json`; these contain the public demo data.
 Do not include `.env`, database files, or a `map_config.json` containing a
-basemap API key. Without `map_config.json`, the viewer uses its keyless
-basemap URL. The Pages workflow deliberately fails if either JSON bundle is
-missing rather than deploying a demo that cannot load.
+basemap API key. The Pages workflow generates `map_config.json` during its
+build from the `CARTO_API_KEY_PAGES_USE_ONLY` repository Actions secret; it is included in
+the public Pages artifact, where browsers can read it to request CARTO tiles.
+Treat this as a public client key, not as a secret after deployment. In CARTO,
+restrict the key to the Pages site/origin and the required basemap usage, and
+set appropriate usage limits. To configure it, open the repository's
+**Settings → Secrets and variables → Actions**, create a repository secret
+named `CARTO_API_KEY_PAGES_USE_ONLY`, and paste in the key from CARTO. The
+workflow fails with a clear error if that secret is missing. The Pages workflow also fails
+if either JSON data bundle is missing rather than deploying a demo that cannot
+load.
 
 In the repository's **Settings → Pages**, choose **GitHub Actions** as the
 build and deployment source. The workflow at
 `.github/workflows/github-pages.yml` builds the frontend and deploys the
-static files on pushes to `main` or when manually run. After the first
-deployment, GitHub will show the demo URL in the Pages settings.
+static files on pushes to `main` or when manually run. After adding or
+changing the secret, rerun the workflow on `main` to publish the basemap
+configuration. After the first deployment, GitHub will show the demo URL in
+the Pages settings.
 
 ### 1. Build the dataset (one-off, or whenever `data/` changes)
 
