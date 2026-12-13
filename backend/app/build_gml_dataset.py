@@ -44,6 +44,7 @@ import os
 import re
 import sys
 import xml.etree.ElementTree as ET
+from datetime import datetime
 
 from app import gml_to_geojson
 
@@ -270,7 +271,18 @@ def write_geojson_bulletin(root, source_name, dist_id, fcast_time, geojson_root)
     return out_path
 
 
-def build(data_dir, out_dir, geojson_out_dir, best_track_csv=None):
+def season_for_forecast_time(value):
+    if not value:
+        return None
+    try:
+        date = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    start_year = date.year if date.month >= 7 else date.year - 1
+    return f"{start_year}-{str(start_year + 1)[-2:]}"
+
+
+def build(data_dir, out_dir, geojson_out_dir, best_track_csv=None, seasons=None):
     if not os.path.isdir(data_dir):
         raise SystemExit(f"Error: data directory not found: {data_dir}")
 
@@ -290,6 +302,7 @@ def build(data_dir, out_dir, geojson_out_dir, best_track_csv=None):
     total_files = 0
     total_errors = 0
     total_geojson_written = 0
+    included_disturbance_ids = set()
 
     best_tracks = load_best_tracks(best_track_csv)
     if best_track_csv:
@@ -324,6 +337,8 @@ def build(data_dir, out_dir, geojson_out_dir, best_track_csv=None):
 
             bulletin = parse_bulletin(root, fname)
             dist_id = bulletin["distId"] or "UNKNOWN"
+            if seasons and season_for_forecast_time(bulletin["fcastTime"]) not in seasons:
+                continue
             by_dist_id.setdefault(dist_id, []).append(bulletin)
 
             # Write the canonical GeoJSON for gen_cont_tables.py -- every
@@ -339,6 +354,7 @@ def build(data_dir, out_dir, geojson_out_dir, best_track_csv=None):
             for dist_id, bulletins in by_dist_id.items()
             if any(is_significant_bulletin(b) for b in bulletins)
         }
+        included_disturbance_ids.update(significant_by_dist_id)
 
         region_out_dir = os.path.join(out_dir, region)
         os.makedirs(region_out_dir, exist_ok=True)
@@ -371,6 +387,11 @@ def build(data_dir, out_dir, geojson_out_dir, best_track_csv=None):
     with open(os.path.join(out_dir, "index.json"), "w", encoding="utf-8") as f:
         json.dump(index, f, indent=2)
 
+    best_tracks = {
+        dist_id: entry
+        for dist_id, entry in best_tracks.items()
+        if dist_id in included_disturbance_ids
+    }
     best_track_written = 0
     if best_tracks:
         best_track_out_dir = os.path.join(out_dir, "best_track")
@@ -417,12 +438,18 @@ def main():
         default="data/best_track.csv",
         help="Path to the BOM past-tropical-cyclone-tracks CSV. Pass '' to skip.",
     )
+    parser.add_argument(
+        "--seasons",
+        nargs="+",
+        help="Only include forecast bulletins from these cyclone seasons, e.g. 2024-25 2025-26.",
+    )
     args = parser.parse_args()
     build(
         args.data_dir,
         args.out_dir,
         args.geojson_out_dir,
         best_track_csv=args.best_track_csv or None,
+        seasons=set(args.seasons) if args.seasons else None,
     )
 
 

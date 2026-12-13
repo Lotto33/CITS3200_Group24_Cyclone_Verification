@@ -1,10 +1,18 @@
 const status = document.getElementById("initializationStatus");
 let initializationRequested = false;
+const staticDemoReady = fetch("static-demo.json")
+	.then((response) => response.ok)
+	.catch(() => false);
 
 document.querySelectorAll("[data-destination]").forEach((link) => {
-	link.addEventListener("click", () => {
+	link.addEventListener("click", async () => {
 		if (initializationRequested) return;
 		initializationRequested = true;
+		if (await staticDemoReady) {
+			status.textContent =
+				"Static demo mode: this site uses the published JSON data bundle.";
+			return;
+		}
 		status.textContent = "Checking backend data readiness...";
 		fetch("initialize")
 			.then((response) => response.json())

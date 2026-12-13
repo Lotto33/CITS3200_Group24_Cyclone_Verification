@@ -437,6 +437,55 @@ Not used by the viewer: `data/OTCR_alldata_final_external.csv`,
 `data/processed/*.csv`, `data/contingency_tables/*.csv` and `data/geojson/`
 (built alongside the viewer JSON, but consumed by `gen_cont_tables.py`).
 
+## GitHub Pages static demo
+
+GitHub Pages serves files only. It does not run FastAPI or connect to the
+database, so the demo publishes JSON and performs the selected verification
+filters, observation-window checks, Tables C/D, contingency counts, metrics,
+and CSV downloads in the browser. The export step prepares the distance
+inputs from the database using the same generator as the API; the published
+site makes no API or database requests.
+
+The default export covers the `2024-25` and `2025-26` cyclone seasons (July
+2024 through June 2026). Prepare the viewer and verification data from a
+populated local checkout. The database must contain the GML bulletins, towns,
+and a BOM best-track interpolation run; run the existing data-loading steps
+and `python -m app.cli interpolate` first. Use `--seasons` to choose different
+season labels if you want a different cyclone-season range:
+
+```bash
+# From the repository root. Run the GML builder as a module so Python can
+# resolve backend/app as the `app` package.
+cd backend
+python -m app.build_gml_dataset \
+  --data-dir ../data/gml \
+  --out-dir ../frontend/pages-data \
+  --geojson-out-dir /tmp/cyclone-verification-geojson \
+  --seasons 2024-25 2025-26
+cd ..
+python backend/app/build_towns_dataset.py --out-dir frontend/pages-data
+
+# Use the populated database and its latest BOM interpolation run.
+cd backend
+python -m app.export_static_demo \
+  --seasons 2024-25 2025-26 \
+  --output ../frontend/demo-data/verification.json
+cd ..
+```
+
+Commit the generated JSON under `frontend/pages-data/` and
+`frontend/demo-data/verification.json`; these contain the public demo data.
+Do not include `.env`, database files, or a `map_config.json` containing a
+basemap API key. Without `map_config.json`, the viewer uses its keyless
+basemap URL. The Pages workflow deliberately fails if either JSON bundle is
+missing rather than deploying a demo that cannot load.
+
+In the repository's **Settings → Pages**, choose **GitHub Actions** as the
+build and deployment source. The workflow at
+`.github/workflows/github-pages.yml` builds the frontend and deploys the
+static files on pushes to `main` or when manually run. After the first
+deployment, GitHub will show the demo URL in the Pages settings.
+
 ### 1. Build the dataset (one-off, or whenever `data/` changes)
 
 The GML files are parsed once into compact per-cyclone JSON files so the
